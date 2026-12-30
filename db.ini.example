@@ -1,0 +1,11 @@
+; Read-only MariaDB login for the status page. Real file: /etc/ampache-status/db.ini
+; (owned root:you, mode 640). Create the user once, as root in MariaDB:
+;   CREATE USER 'ampache_status'@'localhost' IDENTIFIED BY '<pick a password>';
+;   GRANT SELECT ON ampache.song    TO 'ampache_status'@'localhost';
+;   GRANT SELECT ON ampache.album   TO 'ampache_status'@'localhost';
+;   GRANT SELECT ON ampache.artist  TO 'ampache_status'@'localhost';
+;   GRANT SELECT ON ampache.catalog TO 'ampache_status'@'localhost';
+user = "ampache_status"
+password = "<pick a password>"
+database = "ampache"
+socket = "/run/mysqld/mysqld.sock"

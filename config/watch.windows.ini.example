@@ -1,0 +1,32 @@
+; ampache-watch settings for Windows. Save as C:\ProgramData\ampache-watch\watch.ini.
+; Use forward slashes in paths (PHP accepts them on Windows and they need no escaping).
+
+[music]
+; the real music folder, or the drive letter/folder where rclone mounts the S3 bucket
+path = "C:/Users/<you>/Music"
+extensions = "mp3|mpc|m4p|m4a|aac|ogg|oga|wav|aif|aiff|rm|wma|asf|flac|opus|spx|ra|ape|shn|wv"
+
+[ampache]
+dir = "<Ampache folder, the one containing bin/cli>"
+php = "C:/php/php.exe"
+; Windows has no equivalent of running as another user here; leave empty
+run_as = ""
+catalog = "Music"
+db_ini = "C:/ProgramData/ampache-watch/db.ini"
+
+[watch]
+; events if this machine holds the real files, marker if it mounts the bucket
+mode = "events"
+quiet = 30
+poll_interval = 60
+marker = ".ampache-sync"
+watchexec = "C:/Tools/watchexec/watchexec.exe"
+startup_scan = true
+; Unix permissions don't apply on Windows
+fix_permissions = false
+; Windows has no zone file to read; use a PHP timezone name
+timezone = "America/New_York"
+
+[paths]
+run = "C:/ProgramData/ampache-watch/run"
+lib = "C:/ProgramData/ampache-watch"

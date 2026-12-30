@@ -1,0 +1,21 @@
+#!/sbin/openrc-run
+description="Ampache watcher status page on http://127.0.0.1:8812"
+supervisor=supervise-daemon
+command=/usr/bin/php85
+command_args="-S 127.0.0.1:8812 -t /srv/ampache-status"
+command_user="you:you"
+# a few workers so a slow library refresh never stalls the 1-second live poll
+supervise_daemon_args="--env PHP_CLI_SERVER_WORKERS=3"
+required_files="/srv/ampache-status/index.php /etc/ampache-status/db.ini"
+output_log=/var/log/ampache-status.log
+error_log=/var/log/ampache-status.log
+retry="TERM/10/KILL/5"
+
+depend() {
+    after mariadb ampache-watch
+}
+
+start_pre() {
+    # supervise-daemon opens the log before dropping to the user, but keep it writable for them
+    touch /var/log/ampache-status.log && chown you:you /var/log/ampache-status.log
+}

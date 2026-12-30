@@ -1,0 +1,33 @@
+#!/bin/sh
+# FreeBSD rc.d script for the Ampache watcher.
+# Install: cp freebsd/ampache_watch /usr/local/etc/rc.d/ && chmod 555 /usr/local/etc/rc.d/ampache_watch
+#          sysrc ampache_watch_enable=YES && service ampache_watch start
+#
+# PROVIDE: ampache_watch
+# REQUIRE: LOGIN mysql
+# KEYWORD: shutdown
+
+. /etc/rc.subr
+
+name=ampache_watch
+rcvar=ampache_watch_enable
+load_rc_config $name
+
+: ${ampache_watch_enable:=NO}
+: ${ampache_watch_php:=/usr/local/bin/php}
+: ${ampache_watch_script:=/usr/local/lib/ampache-watch/ampache-watch.php}
+: ${ampache_watch_config:=/usr/local/etc/ampache-watch/watch.ini}
+: ${ampache_watch_log:=/var/log/ampache-watch.log}
+
+pidfile=/var/run/${name}.pid
+command=/usr/sbin/daemon
+# -r restarts the watcher if it exits; -P records daemon's own pid for rc.subr
+command_args="-r -R 5 -P ${pidfile} -o ${ampache_watch_log} ${ampache_watch_php} ${ampache_watch_script} ${ampache_watch_config}"
+stop_postcmd="${name}_poststop"
+
+ampache_watch_poststop() {
+    # daemon(8) only stops the PHP process; this also stops its watchexec
+    ${ampache_watch_php} ${ampache_watch_script} ${ampache_watch_config} --stop >/dev/null 2>&1 || true
+}
+
+run_rc_command "$1"

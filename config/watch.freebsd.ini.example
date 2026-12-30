@@ -1,0 +1,30 @@
+; ampache-watch settings for FreeBSD. Save as /usr/local/etc/ampache-watch/watch.ini.
+
+[music]
+path = "/home/<you>/Music"
+extensions = "mp3|mpc|m4p|m4a|aac|ogg|oga|wav|aif|aiff|rm|wma|asf|flac|opus|spx|ra|ape|shn|wv"
+
+[ampache]
+dir = "/usr/local/www/ampache"
+php = "/usr/local/bin/php"
+; the watcher runs as root; run Ampache's CLI as the web server user (www on FreeBSD)
+run_as = "/usr/local/bin/sudo -n -u www"
+catalog = "Music"
+db_ini = "/usr/local/etc/ampache-status/db.ini"
+
+[watch]
+; events if this machine holds the real files, marker if it mounts the bucket
+mode = "events"
+quiet = 30
+poll_interval = 60
+marker = ".ampache-sync"
+watchexec = "/usr/local/bin/watchexec"
+startup_scan = true
+fix_permissions = true
+; FreeBSD normally keeps the zone name in /var/db/zoneinfo, which the watcher reads.
+; Set it here if the log shows the wrong time.
+;timezone = "America/New_York"
+
+[paths]
+run = "/var/run/ampache-watch"
+lib = "/var/db/ampache-watch"

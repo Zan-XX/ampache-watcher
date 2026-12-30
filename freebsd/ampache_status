@@ -1,0 +1,28 @@
+#!/bin/sh
+# FreeBSD rc.d script for the status page (http://127.0.0.1:8812).
+# Install: cp freebsd/ampache_status /usr/local/etc/rc.d/ && chmod 555 /usr/local/etc/rc.d/ampache_status
+#          sysrc ampache_status_enable=YES ampache_status_user=<you> && service ampache_status start
+# Page settings go in ampache_status_env, e.g.
+#          sysrc ampache_status_env="AW_RUN=/var/run/ampache-watch AW_LIB=/var/db/ampache-watch AW_DISK_SCAN=0"
+#
+# PROVIDE: ampache_status
+# REQUIRE: LOGIN
+# KEYWORD: shutdown
+
+. /etc/rc.subr
+
+name=ampache_status
+rcvar=ampache_status_enable
+load_rc_config $name
+
+: ${ampache_status_enable:=NO}
+: ${ampache_status_user:=www}
+: ${ampache_status_php:=/usr/local/bin/php}
+: ${ampache_status_root:=/usr/local/www/ampache-status}
+: ${ampache_status_env:=""}
+
+pidfile=/var/run/${name}.pid
+command=/usr/sbin/daemon
+command_args="-r -P ${pidfile} -u ${ampache_status_user} /usr/bin/env PHP_CLI_SERVER_WORKERS=3 ${ampache_status_env} ${ampache_status_php} -S 127.0.0.1:8812 -t ${ampache_status_root}"
+
+run_rc_command "$1"

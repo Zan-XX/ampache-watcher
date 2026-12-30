@@ -1,0 +1,19 @@
+#!/bin/sh
+# Upload the music collection to S3, then the .ampache-sync marker LAST.
+# Machines that mount the bucket watch that marker (ampache-watch mode = marker) and rescan
+# when it changes, so it must only appear once every music file is up.
+# Extra arguments go to rclone, e.g.  sync-music --dry-run
+set -e
+SRC=${MUSIC_DIR:-$HOME/Music}
+DEST=${MUSIC_REMOTE:-S3:my-music-bucket}
+MARKER=.ampache-sync
+
+# the marker only lives in the bucket; excluded files are left alone by sync (not deleted)
+rclone sync --verbose --exclude "/$MARKER" "$@" "$SRC" "$DEST"
+
+case " $* " in *" --dry-run "*|*" -n "*) echo "dry run: marker not updated"; exit 0;; esac
+tmp=$(mktemp)
+trap 'rm -f "$tmp"' EXIT
+printf 'synced %s from %s\n' "$(date -u +%Y-%m-%dT%H:%M:%SZ)" "$(hostname)" > "$tmp"
+rclone copyto "$tmp" "$DEST/$MARKER"
+echo "marker updated: other machines will rescan within a minute or two"

@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<!-- The status page on http://127.0.0.1:8812. Replace every [...] part, copy to
+     ~/Library/LaunchAgents/, then:
+     launchctl bootstrap gui/$(id -u) ~/Library/LaunchAgents/local.ampache-status.plist -->
+<plist version="1.0">
+<dict>
+  <key>Label</key><string>local.ampache-status</string>
+  <key>ProgramArguments</key>
+  <array>
+    <string>/opt/homebrew/bin/php</string>
+    <string>-S</string><string>127.0.0.1:8812</string>
+    <string>-t</string><string>[folder]/status-page</string>
+  </array>
+  <key>EnvironmentVariables</key>
+  <dict>
+    <key>PHP_CLI_SERVER_WORKERS</key><string>3</string>
+    <key>AW_RUN</key><string>[home]/Library/Application Support/ampache-watch/run</string>
+    <key>AW_LIB</key><string>[home]/Library/Application Support/ampache-watch</string>
+    <key>AW_LOG</key><string>[home]/Library/Logs/ampache-watch.log</string>
+    <key>AW_MUSIC</key><string>[mount point of the S3 bucket]</string>
+    <key>AW_DB_INI</key><string>[home]/Library/Application Support/ampache-watch/db.ini</string>
+    <!-- the music is an S3 mount: don't walk it for the "left to sync" check -->
+    <key>AW_DISK_SCAN</key><string>off</string>
+  </dict>
+  <key>RunAtLoad</key><true/>
+  <key>KeepAlive</key><true/>
+  <key>StandardOutPath</key><string>[home]/Library/Logs/ampache-status.log</string>
+  <key>StandardErrorPath</key><string>[home]/Library/Logs/ampache-status.log</string>
+</dict>
+</plist>

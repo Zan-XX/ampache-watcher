@@ -1,0 +1,38 @@
+; ampache-watch settings for a Mac that MOUNTS the S3 bucket (no real files there).
+; Copy to e.g. ~/Library/Application Support/ampache-watch/watch.ini and fill in the <...> parts.
+
+[music]
+; where the S3 bucket is mounted (the same folder Ampache's catalog points at)
+path = "<mount point of S3:my-music-bucket>"
+extensions = "mp3|mpc|m4p|m4a|aac|ogg|oga|wav|aif|aiff|rm|wma|asf|flac|opus|spx|ra|ape|shn|wv"
+
+[ampache]
+dir = "<Ampache folder, the one containing bin/cli>"
+php = "/opt/homebrew/bin/php"
+; empty = run the CLI as the user running the watcher. If the web server's PHP runs as a
+; different user, put a prefix here, e.g. "sudo -n -u _www"
+run_as = ""
+; check: select id, name from catalog;
+catalog = "Music"
+db_ini = "<path to db.ini, see db.ini.example>"
+
+[watch]
+; marker: a mount never hears about changes made on another computer, so watch the small
+; .ampache-sync file that sync-music uploads last. One tiny read per poll_interval.
+mode = "marker"
+quiet = 30
+poll_interval = 60
+marker = ".ampache-sync"
+watchexec = "/opt/homebrew/bin/watchexec"
+; a startup scan walks the whole mount once; set false to wait for the next sync instead
+startup_scan = true
+; the mount is read-only and Ampache reads it as you
+fix_permissions = false
+; if the bucket is an rclone mount started with --rc, its control socket. The watcher then asks
+; rclone to re-read its directory cache, which otherwise hides a new sync for --dir-cache-time.
+rclone_rc = ""
+rclone = "/opt/homebrew/bin/rclone"
+
+[paths]
+run = "<home>/Library/Application Support/ampache-watch/run"
+lib = "<home>/Library/Application Support/ampache-watch"

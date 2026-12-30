@@ -1,0 +1,24 @@
+#!/sbin/openrc-run
+description="Update the Ampache library when ~/Music changes"
+supervisor=supervise-daemon
+command=/usr/bin/php85
+command_args="/usr/local/lib/ampache-watch/ampache-watch.php /etc/ampache-watch/watch.ini"
+required_files="/usr/local/lib/ampache-watch/ampache-watch.php /etc/ampache-watch/watch.ini"
+output_log=/var/log/ampache-watch.log
+error_log=/var/log/ampache-watch.log
+retry="TERM/10/KILL/5"
+
+depend() {
+    need localmount mariadb
+    after nginx php-fpm85
+}
+
+start_pre() {
+    # the status page (running as your user) shows the tail of this log; it only holds file names
+    touch /var/log/ampache-watch.log && chmod 644 /var/log/ampache-watch.log
+}
+
+stop_post() {
+    # supervise-daemon only signals the PHP process; this also stops its watchexec
+    /usr/bin/php85 /usr/local/lib/ampache-watch/ampache-watch.php /etc/ampache-watch/watch.ini --stop >/dev/null 2>&1 || true
+}

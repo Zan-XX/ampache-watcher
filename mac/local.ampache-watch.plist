@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<!-- The Ampache watcher. Replace every [...] part, copy to ~/Library/LaunchAgents/, then:
+     launchctl bootstrap gui/$(id -u) ~/Library/LaunchAgents/local.ampache-watch.plist -->
+<plist version="1.0">
+<dict>
+  <key>Label</key><string>local.ampache-watch</string>
+  <key>ProgramArguments</key>
+  <array>
+    <string>/opt/homebrew/bin/php</string>
+    <string>[folder]/watcher/ampache-watch.php</string>
+    <string>[home]/Library/Application Support/ampache-watch/watch.ini</string>
+  </array>
+  <key>RunAtLoad</key><true/>
+  <key>KeepAlive</key><true/>
+  <key>ThrottleInterval</key><integer>10</integer>
+  <key>StandardOutPath</key><string>[home]/Library/Logs/ampache-watch.log</string>
+  <key>StandardErrorPath</key><string>[home]/Library/Logs/ampache-watch.log</string>
+</dict>
+</plist>

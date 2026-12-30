@@ -1,0 +1,16 @@
+# Status page on http://127.0.0.1:8812. Edit User= and the paths, copy to /etc/systemd/system/,
+# then: systemctl enable --now ampache-status
+[Unit]
+Description=Ampache watcher status page
+After=network.target
+
+[Service]
+User=CHANGE_ME
+Environment=PHP_CLI_SERVER_WORKERS=3
+# Environment=AW_DISK_SCAN=off   # uncomment on machines that mount the S3 bucket
+# Environment=AW_MUSIC=/path/to/music
+ExecStart=/usr/bin/php -S 127.0.0.1:8812 -t /srv/ampache-status
+Restart=always
+
+[Install]
+WantedBy=multi-user.target

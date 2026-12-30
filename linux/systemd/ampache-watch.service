@@ -1,0 +1,18 @@
+# For Linux distributions that use systemd (Debian, Ubuntu, Fedora, Arch, ...).
+# Edit the paths, copy to /etc/systemd/system/, then: systemctl enable --now ampache-watch
+# systemd stops every process the watcher started (watchexec included) when it stops.
+[Unit]
+Description=Update the Ampache library when the music folder changes
+After=network.target mariadb.service mysql.service
+
+[Service]
+ExecStart=/usr/bin/php /usr/local/lib/ampache-watch/ampache-watch.php /etc/ampache-watch/watch.ini
+Restart=always
+RestartSec=5
+# runs as root so it can run Ampache's CLI as the web server user (run_as) and fix permissions.
+# If watch.ini has run_as = "" and fix_permissions = false, you can set User= to yourself.
+StandardOutput=append:/var/log/ampache-watch.log
+StandardError=append:/var/log/ampache-watch.log
+
+[Install]
+WantedBy=multi-user.target
