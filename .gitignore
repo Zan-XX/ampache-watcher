@@ -1,2 +1,3 @@
 # real database logins are never committed; see db.ini.example
 db.ini
+.DS_Store
