@@ -1,24 +1,48 @@
 #!/bin/sh
-# Installs (or restores) the watcher and status page on this Mac, replacing the old shell watcher
-# (com.you.ampache-watch). Run as yourself, not with sudo: sh mac/install.sh
-# The read-only DB login (db.ini) is NOT in this folder on purpose; see db.ini.example.
+# Installs (or updates) the watcher and status page on a Mac. Run as yourself, not with sudo:
+#     sh mac/install.sh
+# The first run creates watch.ini and db.ini in ~/Library/Application Support/ampache-watch. If
+# something in them needs filling in, it says what and stops; edit them and run it again.
+# Settings that already exist are never overwritten.
 set -e
 cd "$(dirname "$0")/.."
+[ "$(id -u)" -ne 0 ] || { echo "Run this as yourself, not with sudo."; exit 1; }
 D="$HOME/Library/Application Support/ampache-watch"
 A="$D/app"
 LA="$HOME/Library/LaunchAgents"
-MUSIC="$HOME/Music/Music Collection"
 U="gui/$(id -u)"
 
-[ -f "$D/db.ini" ] || { echo "missing $D/db.ini (see db.ini.example)"; exit 1; }
-mkdir -p "$A/watcher" "$A/status-page" "$D/run" "$D/old"
+# Homebrew is in /opt/homebrew on Apple silicon and /usr/local on Intel
+BREW=/opt/homebrew
+[ -x "$BREW/bin/php" ] || BREW=/usr/local
+PHP="$BREW/bin/php"
+[ -x "$PHP" ] || { echo "PHP not found. Install it with: brew install php"; exit 1; }
+
+mkdir -p "$A/watcher" "$A/status-page" "$D/run" "$D/old" "$LA" "$HOME/Library/Logs"
+if [ -f "$D/watch.ini" ]; then
+    echo "keeping your $D/watch.ini"
+else
+    H=$(printf %s "$HOME" | sed 's/[\\&#]/\\&/g')    # characters sed would treat specially
+    sed -e "s#/Users/you/#$H/#g" -e "s#/opt/homebrew/#$BREW/#g" config/watch.mac.ini > "$D/watch.ini"
+    echo "created $D/watch.ini"
+fi
+if [ ! -f "$D/db.ini" ]; then
+    (umask 077; sed 's#^socket = .*#socket = "/tmp/mysql.sock"#' db.ini.example > "$D/db.ini")
+    echo "created $D/db.ini"
+fi
+
+# check the settings before touching the running services
+"$PHP" mac/check-settings.php "$D/watch.ini" || {
+    echo
+    echo "Nothing was started or stopped. Fix the above, then run this again. Settings are in:"
+    echo "  $D/"
+    exit 1
+}
+
 install -m 644 watcher/ampache-watch.php "$A/watcher/"
 install -m 644 status-page/index.php status-page/api.php "$A/status-page/"
-install -m 644 config/watch.mac.ini "$D/watch.ini"
-
 for name in ampache-watch ampache-status; do
-    sed -e "s#\[folder\]#$A#g" -e "s#\[home\]#$HOME#g" -e "s#\[mount point of the S3 bucket\]#$MUSIC#g" \
-        "mac/local.$name.plist" > "$LA/local.$name.plist"
+    "$PHP" mac/fill-plist.php "mac/local.$name.plist" "$D/watch.ini" "$A" "$HOME" "$PHP" > "$LA/local.$name.plist"
     plutil -lint "$LA/local.$name.plist" >/dev/null
 done
 
@@ -32,9 +56,13 @@ fi
 for name in ampache-watch ampache-status; do
     launchctl bootout "$U/local.$name" 2>/dev/null || true
 done
-# bootout returns before the job has fully gone; clean up the watcher's leftovers the same way
-/opt/homebrew/bin/php "$A/watcher/ampache-watch.php" "$D/watch.ini" --stop >/dev/null 2>&1 || true
-sleep 1
+# bootout returns before the job has fully gone, and loading it again too early fails with
+# "Bootstrap failed: 5: Input/output error"
+for name in ampache-watch ampache-status; do
+    n=0
+    while launchctl print "$U/local.$name" >/dev/null 2>&1 && [ $n -lt 20 ]; do sleep 1; n=$((n + 1)); done
+done
+"$PHP" "$A/watcher/ampache-watch.php" "$D/watch.ini" --stop >/dev/null 2>&1 || true
 for name in ampache-watch ampache-status; do
     launchctl bootstrap "$U" "$LA/local.$name.plist"
 done

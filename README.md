@@ -23,8 +23,8 @@ files run on Linux, macOS, FreeBSD and Windows. Each machine only adds its own s
 - **`sync-music`** uploads `~/Music` to `S3:my-music-bucket` (the same `rclone sync` as before),
   then uploads a tiny `.ampache-sync` marker file **last**.
 - **The other machines only mount the bucket**, so the files take no space there. A mount is
-  never told about changes made from another computer, so their watchers check the marker about
-  once a minute instead. When it changes, they rescan. That's one tiny read per minute, not a
+  never told about changes made from another computer, so in `marker` mode their watchers check
+  the marker about once a minute instead. When it changes, they rescan. That's one tiny read per minute, not a
   walk of the whole bucket.
 
 Each machine picks one of these in `watch.ini` (`[watch] mode`):
@@ -33,7 +33,7 @@ Each machine picks one of these in `watch.ini` (`[watch] mode`):
 |---|---|---|
 | `events` | the machine with the real files | **watchexec**, which uses each system's own notifications: inotify (Linux), FSEvents (macOS), kqueue (FreeBSD), ReadDirectoryChangesW (Windows) |
 | `marker` | machines that mount the S3 bucket | checks the `.ampache-sync` file every `poll_interval` seconds |
-| `poll` | anywhere watchexec doesn't work | a full rescan every `poll_interval` seconds |
+| `poll` | mounted buckets without `sync-music`, or anywhere watchexec doesn't work | a full rescan every `poll_interval` seconds |
 
 ### What a scan does
 
@@ -77,13 +77,13 @@ New file changes on the machine with the real files still start a scan straight 
 | `status-page/index.php`, `api.php` | **The status page**: `php -S 127.0.0.1:8812 -t status-page` |
 | `sync-music` / `windows\sync-music.cmd` | Upload to S3, marker last (`--dry-run` only compares) |
 | `config/watch.alpine.ini` | The Alpine PC's real settings (no passwords in it) |
-| `config/watch.mac.ini` | This Mac's real settings (rclone nfsmount, catalog "My Collection") |
-| `config/watch.mac.ini.example` | Template for a Mac that mounts the bucket |
+| `config/watch.mac.ini` | Starting settings that `mac/install.sh` copies into place |
+| `config/watch.mac.ini.example` | Template for setting up a Mac by hand |
 | `config/watch.freebsd.ini.example` | Template for FreeBSD |
 | `config/watch.windows.ini.example` | Template for Windows |
 | `db.ini.example` | The read-only database login (the real one is never stored here) |
 | `linux/` | OpenRC services + `install.sh` (Alpine). `linux/systemd/` has units for systemd distributions |
-| `mac/` | launchd files + `install.sh` (this Mac) |
+| `mac/` | launchd files + `install.sh` and its two helper scripts |
 | `freebsd/` | rc.d scripts |
 | `windows/` | Command Prompt (`.cmd`) files: settings, boot tasks, stop, sync-music. No PowerShell |
 | `legacy/ampache-watch.sh` | The old shell-only watcher, for reference |
@@ -191,19 +191,28 @@ sudo sh linux/install.sh        # copies everything into place and restarts both
 - **On a machine that mounts the bucket:** `mode = "marker"`, `fix_permissions = false`, and
   `AW_DISK_SCAN=off` for the page.
 
-## macOS (mounts the bucket, `marker`)
+## macOS (mounts the bucket, `poll`)
 
-**This Mac** (rclone nfsmount at `~/Music/Music Collection`, started by Fuse Music.app with
-`--rc` on `~/Library/Caches/rclone-music/rc.sock`): settings are in `config/watch.mac.ini`. Put
-`db.ini` in `~/Library/Application Support/ampache-watch/` (step 2 above), then run
-`sh mac/install.sh` (as yourself, not sudo). It copies the watcher and page to
-`~/Library/Application Support/ampache-watch/app/`, installs and starts both launchd jobs, and
-retires the old shell watcher (`com.you.ampache-watch`; its plist is moved to `.../ampache-watch/old/`).
+**With the installer:**
 
-Another Mac, by hand:
+1. `brew install php` (Homebrew's PHP includes mysqli). Mount the bucket, and create the database
+   user (step 2 above).
+2. Run `sh mac/install.sh` as yourself, not with sudo. The first run creates `watch.ini` and
+   `db.ini` in `~/Library/Application Support/ampache-watch/`, then lists anything that still needs
+   filling in, such as the database password or Ampache's folder.
+3. Edit those files and run it again. Once everything checks out, it copies the watcher and page to
+   `~/Library/Application Support/ampache-watch/app/` and starts both launchd jobs.
+
+Run it again after updating this folder. It never overwrites an existing `watch.ini` or `db.ini`.
+
+The Mac settings use `mode = "poll"` with a scan every hour, so new music shows up by itself. If
+you upload with `sync-music`, `mode = "marker"` with `poll_interval = 60` notices it sooner. If
+the bucket is an rclone mount started with `--rc`, set `rclone_rc` to its control socket.
+
+**By hand:**
 
 
-1. `brew install php watchexec` (Homebrew's PHP includes mysqli).
+1. `brew install php` (plus `watchexec` for `events` mode; Homebrew's PHP includes mysqli).
 2. Copy this folder to the Mac, e.g. `~/ampache-watch-status`.
 3. `mkdir -p ~/Library/Application\ Support/ampache-watch`. Copy
    `config/watch.mac.ini.example` there as `watch.ini` and fill in the `<...>` parts. Do the same
@@ -215,8 +224,7 @@ Another Mac, by hand:
    `launchctl bootstrap gui/$(id -u) ~/Library/LaunchAgents/local.ampache-watch.plist` (and the
    same for `local.ampache-status.plist`). To stop: `launchctl bootout gui/$(id -u)/local.ampache-watch`.
    launchd stops the watcher's whole process group, watchexec included.
-7. Run `sync-music` on the Alpine PC. Within a minute or two the Mac's page should show a scan
-   "triggered by new sync".
+7. Open http://127.0.0.1:8812. It should show the startup scan.
 
 - If the Mac's Ampache CLI must run as the web server's user, set `run_as`, e.g.
   `"sudo -n -u _www"` (needs a sudoers rule).
@@ -289,12 +297,112 @@ from `~/config/settings/boot/UserBootscript`, each with `&` at the end.
 
 ---
 
+## Uninstalling
+
+Uninstalling never touches your music, the S3 bucket, or Ampache and its library. Ampache just
+stops updating by itself.
+
+The commands below use the default locations from this README. If you chose other paths in
+`watch.ini` or the service files, change them to match. They also delete `watch.ini`, `db.ini`
+(the database password) and the scan history, so copy anything you want to keep first. Always
+stop the services **before** deleting files: on some systems, stopping uses the watcher script.
+
+### Alpine and other OpenRC systems
+
+```sh
+sudo rc-service ampache-status stop
+sudo rc-service ampache-watch stop
+sudo rc-update del ampache-status default
+sudo rc-update del ampache-watch default
+sudo rm -f /etc/init.d/ampache-watch /etc/init.d/ampache-status /usr/local/bin/sync-music
+sudo rm -rf /usr/local/lib/ampache-watch /srv/ampache-status /etc/ampache-watch \
+    /etc/ampache-status /var/lib/ampache-watch /run/ampache-watch
+sudo rm -f /var/log/ampache-watch.log /var/log/ampache-status.log
+```
+
+To keep using `sync-music`, leave `/usr/local/bin/sync-music` out of the `rm` line.
+
+### Linux with systemd
+
+```sh
+sudo systemctl disable --now ampache-watch ampache-status
+sudo rm -f /etc/systemd/system/ampache-watch.service /etc/systemd/system/ampache-status.service
+sudo systemctl daemon-reload
+sudo rm -rf /usr/local/lib/ampache-watch /srv/ampache-status /etc/ampache-watch \
+    /etc/ampache-status /var/lib/ampache-watch /run/ampache-watch
+sudo rm -f /var/log/ampache-watch.log
+```
+
+### macOS
+
+Run as yourself, not with sudo:
+
+```sh
+launchctl bootout gui/$(id -u)/local.ampache-watch
+launchctl bootout gui/$(id -u)/local.ampache-status
+rm -f ~/Library/LaunchAgents/local.ampache-watch.plist ~/Library/LaunchAgents/local.ampache-status.plist
+rm -rf ~/Library/Application\ Support/ampache-watch
+rm -f ~/Library/Logs/ampache-watch.log ~/Library/Logs/ampache-status.log
+```
+
+`No such process` from `bootout` means that job wasn't loaded; carry on. If `mac/install.sh`
+replaced an older watcher, its plist is in `~/Library/Application Support/ampache-watch/old/`;
+copy it out before the `rm -rf` if you want it back.
+
+### FreeBSD
+
+As root:
+
+```sh
+service ampache_status stop
+service ampache_watch stop
+sysrc -x ampache_watch_enable ampache_status_enable ampache_status_user ampache_status_env
+rm -f /usr/local/etc/rc.d/ampache_watch /usr/local/etc/rc.d/ampache_status
+rm -rf /usr/local/lib/ampache-watch /usr/local/www/ampache-status /usr/local/etc/ampache-watch \
+    /usr/local/etc/ampache-status /var/db/ampache-watch /var/run/ampache-watch
+rm -f /var/log/ampache-watch.log
+```
+
+### Windows
+
+In a Command Prompt opened with **Run as administrator**, from this folder's `windows` folder:
+
+```bat
+ampache-stop.cmd
+schtasks /Delete /TN ampache-watch /F
+schtasks /Delete /TN ampache-status /F
+rmdir /S /Q C:\ProgramData\ampache-watch
+```
+
+If `rmdir` says a file is in use, or http://127.0.0.1:8812 still opens, a `php.exe` is still
+running: restart the PC and run the `rmdir` line again.
+
+### Haiku
+
+Remove the watcher and page lines from `~/config/settings/boot/UserBootscript`, restart, then
+delete the folders you set as `[paths] run` and `lib`, plus `watch.ini` and `db.ini`.
+
+### Last steps on any system (optional)
+
+- **Database user:** remove it as an admin in MariaDB/MySQL, unless another machine's watcher
+  uses the same database: `DROP USER 'ampache_status'@'localhost';`
+- **Marker file:** once no machine uses `marker` mode, delete it from the bucket with
+  `rclone deletefile S3:my-music-bucket/.ampache-sync` (use your bucket's name).
+- **Packages:** PHP, watchexec and rclone are left installed. Ampache needs PHP, and rclone may be
+  mounting your bucket, so remove only what nothing else uses.
+- **This folder:** delete it last. On Windows, and on a Mac set up by hand, the services run
+  straight from it.
+
+---
+
 ## How well each part has been tested
 
 | | Tested |
 |---|---|
 | Alpine (watcher, page, sync-music `--dry-run`, add / change / delete, stop and restart, event-file rotation, marker mode) | Yes, on this PC |
-| systemd units, macOS plists, FreeBSD rc.d scripts | Written to each system's documented format, syntax-checked. Not run on those systems yet |
+| macOS (`mac/install.sh` first run, settings checks, reinstall, launchd jobs, page, `poll` mode) | Yes, on an Apple silicon Mac |
+| systemd units, FreeBSD rc.d scripts | Written to each system's documented format, syntax-checked. Not run on those systems yet |
+| Uninstall steps | Written from what each installer creates. Not run yet |
 | Windows `.cmd` files | Written but not run (there's no Windows here). The PHP code avoids the known Windows problems (see below) |
 
 Built in for Windows and the BSDs:
@@ -307,6 +415,12 @@ Built in for Windows and the BSDs:
 
 ## Troubleshooting
 
+- **Mac: `Bootstrap failed: 5: Input/output error`:** the job is usually already loaded. Check with
+  `launchctl list | grep ampache`. To restart it, e.g. after editing `watch.ini`:
+  `launchctl kickstart -k gui/$(id -u)/local.ampache-watch`. After editing a plist, run
+  `launchctl bootout gui/$(id -u)/local.ampache-watch`, wait a few seconds, then `bootstrap` again.
+- **Mac: the second column of `launchctl list` isn't 0:** the job stopped with an error. The reason
+  is in `~/Library/Logs/ampache-watch.log`.
 - **Page says "Not running":** the watcher's heartbeat (written every 5 s) is older than 20 s.
   Check the watcher log.
 - **Page says it can't reach the database:** check `db.ini` (the page reads it as the page's user).

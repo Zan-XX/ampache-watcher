@@ -17,14 +17,15 @@ catalog = "Music"
 db_ini = "<path to db.ini, see db.ini.example>"
 
 [watch]
-; marker: a mount never hears about changes made on another computer, so watch the small
-; .ampache-sync file that sync-music uploads last. One tiny read per poll_interval.
-mode = "marker"
+; poll: scan every poll_interval seconds. Needs nothing else, but each scan lists the whole bucket.
+; marker: if you upload with sync-music, use this with poll_interval = 60. It only reads the small
+; .ampache-sync file that sync-music uploads last, and scans when that changes.
+mode = "poll"
 quiet = 30
-poll_interval = 60
+poll_interval = 3600
 marker = ".ampache-sync"
 watchexec = "/opt/homebrew/bin/watchexec"
-; a startup scan walks the whole mount once; set false to wait for the next sync instead
+; a startup scan walks the whole mount once; set false to wait for the next poll or sync
 startup_scan = true
 ; the mount is read-only and Ampache reads it as you
 fix_permissions = false
